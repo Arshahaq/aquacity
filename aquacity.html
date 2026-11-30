@@ -2437,7 +2437,7 @@ const Render = (() => {
 (() => {
   const $ = id => document.getElementById(id);
   const D = Sim.DEFS, N = Sim.N, idx = Sim.idx;
-  const SAVE_KEY = 'aquacity.save.v1', SLOT_PREFIX = 'aquacity.save.slot.', SLOT_INDEX = 'aquacity.save.index', PREF_KEY = 'aquacity.settings', HOUR_SEC = 1.05;
+  const SAVE_KEY = 'aquacity.save.v1', SLOT_PREFIX = 'aquacity.save.slot.', SLOT_INDEX = 'aquacity.save.index', PREF_KEY = 'aquacity.settings', HOUR_SEC = 1.25;
   let S = null, speed = 1, resumeSpeed = 1, selectedSlot = 1, acc = 0, last = 0, uiAt = 0, seenDay = 0, memorySave = null, storageOk = true, overShown = false, startedCampaign = false;
   let prefs = { speed: 1, growthPolicy: 'balanced', reducedMotion: false };
   try { const storedPrefs = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (storedPrefs) prefs = { speed: [0, 1, 2, 4].includes(storedPrefs.speed) ? storedPrefs.speed : 1, growthPolicy: ['controlled', 'balanced', 'rapid'].includes(storedPrefs.growthPolicy) ? storedPrefs.growthPolicy : 'balanced', reducedMotion: !!storedPrefs.reducedMotion }; } catch (e) { storageOk = false; }
