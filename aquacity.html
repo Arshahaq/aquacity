@@ -2437,7 +2437,7 @@ const Render = (() => {
 (() => {
   const $ = id => document.getElementById(id);
   const D = Sim.DEFS, N = Sim.N, idx = Sim.idx;
-  const SAVE_KEY = 'aquacity.save.v1', SLOT_PREFIX = 'aquacity.save.slot.', SLOT_INDEX = 'aquacity.save.index', PREF_KEY = 'aquacity.settings', HOUR_SEC = 1.25;
+  const SAVE_KEY = 'aquacity.save.v1', SLOT_PREFIX = 'aquacity.save.slot.', SLOT_INDEX = 'aquacity.save.index', PREF_KEY = 'aquacity.settings', HOUR_SEC = 1.25, CLOCK_EPSILON = 1e-12;
   let S = null, speed = 1, resumeSpeed = 1, selectedSlot = 1, acc = 0, last = 0, uiAt = 0, seenDay = 0, memorySave = null, storageOk = true, overShown = false, startedCampaign = false;
   let prefs = { speed: 1, growthPolicy: 'balanced', reducedMotion: false };
   try { const storedPrefs = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (storedPrefs) prefs = { speed: [0, 1, 2, 4].includes(storedPrefs.speed) ? storedPrefs.speed : 1, growthPolicy: ['controlled', 'balanced', 'rapid'].includes(storedPrefs.growthPolicy) ? storedPrefs.growthPolicy : 'balanced', reducedMotion: !!storedPrefs.reducedMotion }; } catch (e) { storageOk = false; }
@@ -3119,7 +3119,7 @@ const Render = (() => {
     const running = !ui.modal && speed > 0 && !S.over && !document.hidden;
     if (running) {
       acc += dt * speed / HOUR_SEC; let n = 0;
-      while (acc >= 1 && n++ < 6 && !S.over) { Sim.step(S); acc -= 1; }
+      while (acc + CLOCK_EPSILON >= 1 && n++ < 6 && !S.over) { Sim.step(S); acc = Math.max(0, acc - 1); }
       if (S.day !== seenDay) { seenDay = S.day; save(false); const y = S.hist[S.hist.length - 1]; if (y) toast(`Day ${y.day} closed: ${money(y.income - y.expense)} · ${y.sustainable ? 'sustainable day' : 'not sustainable'}`); }
     }
     Render.update(dt);
