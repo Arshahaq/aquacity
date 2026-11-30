@@ -1,0 +1,13 @@
+.vscode/
+.netlify/
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
