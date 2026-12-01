@@ -230,6 +230,7 @@ svg.i{width:1.15em;height:1.15em;fill:currentColor;flex:none;vertical-align:-0.1
     <button class="btn" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
     <button class="btn" data-act="zoom-home" title="Recentre (Home)" aria-label="Recentre camera"></button>
     <button class="btn" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+    <button class="btn" data-act="camera-3d" title="Cinematic 3D view (R)" aria-label="Toggle cinematic 3D view" id="camera3dBtn"></button>
     <button class="btn" data-act="overlay" title="Pipe view (V)" aria-label="Toggle pipe view" id="ovBtn"></button>
   </div>
 </div>
@@ -1925,10 +1926,15 @@ const Art = (() => {
 
 /* ===== camera, world drawing, effects, picking ===== */
 const Render = (() => {
-  const N = Sim.N, idx = Sim.idx, P = Art.P, TAU = Math.PI * 2;
+  const N = Sim.N, idx = Sim.idx, TAU = Math.PI * 2;
   let cv, ctx, ground, gctx, mini, dpr = 1, W = 0, H = 0;
   const cam = { x: -64, y: 640, z: 1, tx: null, ty: null, tz: 1, anchor: null };
-  const view = { hover: null, tool: null, preview: null, selected: null, mark: null, overlay: false };
+  const view = { hover: null, tool: null, preview: null, selected: null, mark: null, overlay: false, mode3d: false };
+  let projectionYaw = 0, projectionPitch = 1;
+  const P = (u, v, z = 0) => {
+    if (!view.mode3d) return Art.P(u, v, z);
+    return [(u - v) * 32, (u + v) * 16 * projectionPitch - z * 1.18];
+  };
   let groundKey = '', sorted = [], sortKey = '', lines = null, linesKey = '', badges = [];
   const cars = [], people = [], birds = [];
   const systemReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1947,7 +1953,11 @@ const Render = (() => {
   }
   const toScreen = (wx, wy) => [(wx - cam.x) * cam.z + W / 2, (wy - cam.y) * cam.z + H / 2];
   const toWorld = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - H / 2) / cam.z + cam.y];
-  function tileAt(sx, sy) { const [wx, wy] = toWorld(sx, sy); return { x: Math.floor((wx / 32 + wy / 16) / 2), y: Math.floor((wy / 16 - wx / 32) / 2) }; }
+  function tileAt(sx, sy) {
+    const [wx, wy] = toWorld(sx, sy);
+    const wyGrid = view.mode3d ? wy / projectionPitch : wy;
+    return { x: Math.floor((wx / 32 + wyGrid / 16) / 2), y: Math.floor((wyGrid / 16 - wx / 32) / 2) };
+  }
   function clampCam() { cam.y = Math.max(60, Math.min(N * 32 - 80, cam.y)); const half = 32 * Math.min(cam.y / 16, 2 * N - cam.y / 16); cam.x = Math.max(-half - 60, Math.min(half + 60, cam.x)); }
   function pan(dx, dy) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; cam.tx = cam.ty = null; cam.anchor = null; clampCam(); }
   const minZ = () => Math.max(0.34, Math.min(0.55, W / 2400));
@@ -1963,6 +1973,8 @@ const Render = (() => {
   }
   function update(dt) {
     const k = 1 - Math.pow(0.0006, dt);
+    if (view.mode3d) projectionPitch += (0.72 - projectionPitch) * k;
+    else projectionPitch += (1 - projectionPitch) * k;
     if (Math.abs(cam.tz - cam.z) > 0.001) cam.z += (cam.tz - cam.z) * k; else cam.z = cam.tz;
     if (cam.anchor) { cam.x = cam.anchor.wx - (cam.anchor.sx - W / 2) / cam.z; cam.y = cam.anchor.wy - (cam.anchor.sy - H / 2) / cam.z; if (cam.z === cam.tz) cam.anchor = null; clampCam(); }
     if (cam.tx !== null) {
@@ -2012,7 +2024,8 @@ const Render = (() => {
 
   function bounds() {
     const [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(W, H);
-    return { x0: x0 - 70, y0: y0 - 40, x1: x1 + 70, y1: y1 + 90 };
+    const py = view.mode3d ? projectionPitch : 1;
+    return { x0: x0 - 70, y0: y0 / py - 40, x1: x1 + 70, y1: y1 / py + 90 };
   }
   function eachVisible(b, fn) {
     const smin = Math.floor(b.y0 / 16) - 2, smax = Math.ceil(b.y1 / 16) + 2, dmin = Math.floor(b.x0 / 32) - 1, dmax = Math.ceil(b.x1 / 32) + 1;
@@ -2249,7 +2262,7 @@ const Render = (() => {
     if (!s) return;
     const night = nightness(hourF), drought = Sim.effect(s, 'drought');
     const dry = drought ? 1 : s.river < 0.62 ? 2 : 0;
-    const key = [cam.x.toFixed(1), cam.y.toFixed(1), cam.z.toFixed(4), s.rev, dry, W, H, s.road.reduce((a, v) => a + v, 0)].join('|');
+    const key = [cam.x.toFixed(1), cam.y.toFixed(1), cam.z.toFixed(4), projectionPitch.toFixed(4), view.mode3d ? 1 : 0, s.rev, dry, W, H, s.road.reduce((a, v) => a + v, 0)].join('|');
     if (key !== groundKey) { paintGround(s, dry); groundKey = key; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ground, 0, 0);
     const k = cam.z * dpr; const world = () => ctx.setTransform(k, 0, 0, k, (W / 2 - cam.x * cam.z) * dpr, (H / 2 - cam.y * cam.z) * dpr);
@@ -2276,7 +2289,7 @@ const Render = (() => {
     if (view.hover && !view.tool) { const hb = Sim.buildingAt(s, view.hover.x, view.hover.y); if (hb) outline({ kind: 'b', id: hb.id }, 'rgba(255,255,255,.8)', 'rgba(255,255,255,.12)', s); }
 
     const sk = [s.rev, s.nextId, s.buildings.length, Math.floor(b.x0 / 32), Math.floor(b.y0 / 32),
-      Math.ceil(b.x1 / 32), Math.ceil(b.y1 / 32), W, H].join('|');
+      Math.ceil(b.x1 / 32), Math.ceil(b.y1 / 32), W, H, projectionPitch.toFixed(3), view.mode3d ? 1 : 0].join('|');
     if (sk !== sortKey) { sorted = sortObjects(s); sortKey = sk; }
     badges = [];
     const extra = { hourF, raining: !!s.rain, pending: s.gw.pending, nightness: night };
@@ -2908,7 +2921,7 @@ const Render = (() => {
     <h4>The water chain</h4><ul><li>River Intake and Groundwater Well pump <b>raw water</b> (amber lines).</li><li>The Treatment Plant turns it into <b>clean water</b> (blue lines). Spare water fills reservoirs.</li><li>Used water drains down <b>sewers</b> (purple) to a Sewage Treatment Plant. A Recycling Facility can return it to the mains.</li><li>A building connects when a line runs on a tile beside it. Homes, schools and hospitals also need a road.</li></ul>
     <h4>Rain and the aquifer</h4><ul><li>Rain arrives about every 6 days and can be light, moderate, heavy, or fail.</li><li>Rainwater Harvesters fill their tanks. Recharge Pits send rain underground over several days.</li><li>Heavy rain floods buildings that lack storm drains nearby. Drains work best when they reach the river or a recharge pit.</li><li>Below 40% groundwater, wells weaken. Below 15%, the aquifer is permanently damaged.</li></ul>
     <h4>Winning and losing</h4><ul><li>A sustainable day meets 95% of demand with pollution under 50% and groundwater above 20%.</li><li>Win on day 30 or later with ${Sim.WIN_SUSTAIN} sustainable days among the last 30 and pollution under ${Sim.WIN_POLL}%.</li><li>Lose if storage is empty and supply stays below 65% for 18 hours, or pollution stays at 85% for a day.</li></ul>
-    <h4>Controls</h4><ul><li>Drag or WASD / arrows to move. Wheel, pinch or + and − to zoom. Home recentres.</li><li>Space pauses, 1 2 3 set speed, V shows pipes, Esc cancels a tool.</li><li>Click any alert to fly to its location.</li></ul>
+    <h4>Controls</h4><ul><li>Drag or WASD / arrows to move. Wheel, pinch or + and − to zoom. Home recentres.</li><li>Space pauses, 1 2 3 set speed, R switches the 3D camera, V shows pipes, Esc cancels a tool.</li><li>Click any alert to fly to its location.</li></ul>
     <div class="btns">${btn(back, back === 'back-intro' ? 'Back' : back === 'close' ? 'Return to the city' : 'Back', 'go')}</div>`);
   }
   function menu() {
@@ -2953,6 +2966,15 @@ const Render = (() => {
       case 'ration': S.rationing = !S.rationing; toast(S.rationing ? 'Rationing started' : 'Rationing lifted'); break;
       case 'repair-all': { const r = Sim.repairAll(S); toast(r.n ? `${r.n} repair(s) done for ${money(r.cost)}` : off ? 'Nothing needs repair' : 'Not enough money'); break; }
       case 'overlay': view.overlay = !view.overlay; break;
+      case 'camera-3d': {
+        view.mode3d = !view.mode3d;
+        groundKey = '';
+        sortKey = '';
+        const btn = $('camera3dBtn');
+        if (btn) btn.classList.toggle('on', view.mode3d);
+        toast(view.mode3d ? 'Cinematic 3D view' : 'Classic isometric view');
+        break;
+      }
       case 'repair': { const r = Sim.repair(S, id); say(r, 'Repaired for ' + money(r.cost || 0)); break; }
       case 'up': { const r = Sim.upgrade(S, id); say(r, `Upgrade started, ready in ${r.hours} hours`); break; }
       case 'up-net': { const r = Sim.upgradeNet(S, v); say(r, 'Network upgraded for ' + money(r.cost || 0)); break; }
@@ -3098,6 +3120,7 @@ const Render = (() => {
     if (k === ' ') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); speed = speed ? 0 : 1; }
     else if (k === '1') speed = 1; else if (k === '2') speed = 2; else if (k === '3') speed = 4;
     else if (k === 'v') view.overlay = !view.overlay;
+    else if (k === 'r') { view.mode3d = !view.mode3d; groundKey = ''; sortKey = ''; const btn = $('camera3dBtn'); if (btn) btn.classList.toggle('on', view.mode3d); toast(view.mode3d ? 'Cinematic 3D view' : 'Classic isometric view'); }
     else if (k === 'escape') { if (ui.tool) setTool(null); else if (ui.menu) ui.menu = null; else if (view.selected) view.selected = null; else menu(); }
     else if (k === '+' || k === '=') return Render.zoomBy(1.2);
     else if (k === '-') return Render.zoomBy(1 / 1.2);
@@ -3131,7 +3154,9 @@ const Render = (() => {
   function boot(data) {
     Render.init(map, $('mini'));
     Render.setReducedMotion(prefs.reducedMotion);
-    document.querySelector('[data-act="zoom-home"]').innerHTML = ic('target'); $('ovBtn').innerHTML = ic('eye');
+    document.querySelector('[data-act="zoom-home"]').innerHTML = ic('target');
+    $('camera3dBtn').innerHTML = '<strong style="font-size:11px">3D</strong>';
+    $('ovBtn').innerHTML = ic('eye');
     let restored = null;
     if (data && data.save) try { restored = Sim.deserialize(data.save); } catch (e) { restored = null; }
     adopt(restored || Sim.createGame());
