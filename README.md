@@ -2,7 +2,23 @@
 
 AquaCity is a browser-based city and water-management strategy game. You build roads, homes, farms and public facilities while operating a complete water network through rain, drought, pollution, infrastructure failures and population growth.
 
-The game is a standalone HTML application. It needs no build step, backend or external game assets.
+The game is a static web application. Its code is organized into separate folders by responsibility, while `aquacity.html` remains the single page entry point. It needs no build step, backend or external game assets.
+
+## Project layout
+
+```text
+aquacity.html          Page structure and application entry point
+scripts/
+  simulation.js        City state, rules, economy, water systems and campaign
+  renderer.js          Canvas artwork, camera, map drawing and picking
+  game.js              Interface, player input, saves and main game loop
+styles/
+  aquacity.css         Layout, HUD, menus and responsive styling
+netlify.toml           Static hosting configuration and root redirect
+README.md              Game guide and project documentation
+```
+
+The JavaScript files are loaded in order from the HTML page: simulation first, renderer second, and game interface last. Keep this order when adding or rearranging scripts, because later parts use the earlier parts.
 
 ## Play
 
@@ -191,12 +207,12 @@ The visual experience includes:
 
 ## Running locally
 
-No package installation is required:
+No package installation or build step is required. Open `aquacity.html` in a modern browser, or serve this folder with any static web server:
 
 ```text
-Open aquacity.html in a browser
+python -m http.server 8000
 ```
 
-For a local web server, any static server can serve the folder.
+Then open `http://localhost:8000/aquacity.html`.
 #   a q u a f r e - e h a c k  
  
